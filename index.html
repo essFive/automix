@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoMix</title>
+<meta name="description" content="A music player that blends one song into the next, like a DJ. Your songs stay on your device.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src blob:; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M16.5 5H19v14h-2.500zM4 5v14l11-7z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5h2.500v14H5zM20 5v14L9 12z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.500c2 0 3.200 1 4.300 2.700l2.400 4.600C14.300 16 15.500 17 17.500 17H20M3 17h3.500c1.400 0 2.500-.5 3.400-1.500M14 8.500c.9-1 2-1.500 3.500-1.500H20M17.500 4 21 7l-3.500 3M17.500 14l3.500 3-3.500 3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12V9.500C4 8 5 7 6.500 7H19M16 4l3.500 3L16 10M20 12v2.500c0 1.500-1 2.500-2.500 2.500H5M8 14l-3.500 3L8 20" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.500 4.200 12.700a4.900 4.900 0 0 1 6.900-6.900l.9.900.9-.9a4.900 4.900 0 0 1 6.900 6.900z" stroke="currentColor" stroke-width="1.800"/></symbol>
+  <symbol id="i-playnext" viewBox="0 0 24 24"><path d="M3 6h11M3 12h7M3 18h7M14 11v9l7-4.500z" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 6h14M3 12h14M3 18h8M18 14v8M14 18h8" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500 21 21" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4.500v-15L8 9z"/><path d="M16 8.500c1.800 1.800 1.800 5.200 0 7M18.500 6c3.200 3.200 3.200 8.800 0 12" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h2.500v2.500H8zM13.500 13.500H16V16h-2.500zM10.700 10.700h2.600v2.600h-2.600z"/></symbol>
+</svg>
+
+<main id="stage">
+  <div id="art"><canvas id="artA"></canvas><canvas id="artB"></canvas></div>
+  <canvas id="bars" aria-hidden="true"></canvas>
+  <div id="bigTitle"></div>
+  <div id="bigArtist"></div>
+  <div id="call" aria-hidden="true"></div>
+</main>
+
+<aside id="library" class="panel" aria-label="Library">
+  <nav id="rail" aria-label="Playlists">
+    <div class="railTop"><h2>Playlists</h2><button class="icon" id="newList" aria-label="New playlist" title="New playlist"><svg><use href="#i-plus"/></svg></button></div>
+    <div id="shelf" class="scroll"></div>
+    <button class="line" id="addOpen" aria-label="Add songs" title="Add songs"><svg><use href="#i-plus"/></svg><span>Add songs</span></button>
+  </nav>
+  <section id="songPane">
+  <header>
+    <h1 id="listName"></h1>
+    <p id="listInfo"></p>
+    <div class="acts">
+      <button class="solid" id="playAll"><svg><use href="#i-play"/></svg>Play</button>
+      <button class="line" id="shuffleAll"><svg><use href="#i-shuffle"/></svg>Shuffle</button>
+      <button class="line" id="editList">Edit info</button>
+      <button class="icon" id="listMore" aria-label="Playlist options" title="Playlist options"><svg><use href="#i-more"/></svg></button>
+    </div>
+  </header>
+  <div class="tools">
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search songs" aria-label="Search songs"></label>
+  </div>
+  <div id="jobs" role="status"></div>
+  <div id="songs" class="scroll"></div>
+  </section>
+</aside>
+
+<aside id="queuePanel" class="panel" aria-label="Queue">
+  <div id="mix"></div>
+  <div class="qhead"><h2>Up next</h2><button class="text" id="clearQueue">Clear</button></div>
+  <ol id="queue" class="scroll"></ol>
+</aside>
+
+<footer class="panel" id="bar">
+  <div id="wave"><canvas id="waveform"></canvas><input id="seek" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Position in song"><output id="hint"></output></div>
+  <div class="now">
+    <button class="cover" id="nowCover" aria-label="Edit song info" title="Edit song info"></button>
+    <div class="who"><b id="title">Nothing playing</b><span id="artist"></span></div>
+    <button class="icon like" id="nowLike" aria-label="Like" title="Like" hidden><svg><use href="#i-heart"/></svg></button>
+  </div>
+  <div class="keys">
+    <button class="icon" id="shuffle" aria-pressed="false" title="Shuffle (S)" aria-label="Shuffle"><svg><use href="#i-shuffle"/></svg></button>
+    <button class="icon" id="prev" title="Previous" aria-label="Previous"><svg><use href="#i-prev"/></svg></button>
+    <button id="play" aria-label="Play" title="Play (Space)"><svg class="glyph"><use href="#i-play"/></svg></button>
+    <button class="icon" id="next" title="Next" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+    <button class="icon" id="loop" title="Loop (L)" aria-label="Loop: off"><svg><use href="#i-loop"/></svg><i>1</i></button>
+  </div>
+  <div class="side">
+    <span class="clock"><span id="t0">0:00</span> / <span id="t1">0:00</span></span>
+    <label class="style"><span>Mix style</span>
+      <select id="mode"><option value="auto" title="Club, switching to the slow styles for songs with few or no drums">Auto</option><optgroup label="Slower music"><option value="chill" title="Acoustic, ambient, piano, lo-fi">Chill</option><option value="slow" title="R&amp;B, soul, slow rap, ballads">Slow jam</option></optgroup><optgroup label="Faster music"><option value="smooth">Smooth</option><option value="club">Club</option><option value="wild">Wild</option></optgroup><optgroup label="Simple"><option value="crossfade">Crossfade</option><option value="off">Off</option></optgroup></select></label>
+    <label class="vol" title="Volume"><svg><use href="#i-vol"/></svg><input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume"></label>
+    <button class="icon" id="toggleLibrary" title="Show or hide the library" aria-label="Library"><svg><use href="#i-list"/></svg></button>
+    <button class="icon" id="toggleQueue" title="Show or hide the queue" aria-label="Queue"><svg><use href="#i-queue"/></svg></button>
+    <button class="icon" id="full" title="Hide panels (F)" aria-label="Hide panels"><svg><use href="#i-full"/></svg></button>
+  </div>
+</footer>
+
+<div id="menu" popover role="menu"></div>
+
+<dialog id="addBox">
+  <form method="dialog">
+    <h2>Add songs</h2>
+    <p class="fine">Pick audio files such as MP3, M4A, FLAC or WAV. A folder becomes a playlist.</p>
+    <p class="fine">Songs are saved in this browser on this device and are never uploaded. Clearing the browser's site data removes them, so keep your original files.</p>
+    <div class="ends"><button type="button" class="solid" id="pick" autofocus>Choose files</button><button type="button" class="line" id="pickFolder">Choose a folder</button><span></span><button type="button" class="text" data-close>Cancel</button></div>
+    <input id="files" type="file" multiple hidden accept="audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus,.webm,.mp4">
+    <input id="folder" type="file" webkitdirectory hidden>
+  </form>
+</dialog>
+
+<dialog id="editBox">
+  <form method="dialog" id="edit">
+    <h2 id="editTitle">Edit info</h2>
+    <div class="editGrid">
+      <button type="button" class="cover big" id="editCover" title="Change cover"><span>Change cover</span></button>
+      <input type="file" id="coverFile" hidden accept="image/*">
+      <div class="fields">
+        <label id="fTitleRow">Title<input id="fTitle" autocomplete="off"></label>
+        <label id="fListRow">Playlist name<input id="fList" autocomplete="off"></label>
+        <label>Artist<input id="fArtist" autocomplete="off"></label>
+        <label>Album<input id="fAlbum" autocomplete="off"></label>
+        <div class="pair" id="fSoundRow">
+          <label>BPM<input id="fBpm" type="number" min="40" max="250" step="any" inputmode="decimal"></label>
+          <label>Key<select id="fKey"></select></label>
+        </div>
+      </div>
+    </div>
+    <label class="check" id="fAllRow"><input type="checkbox" id="fAll"><span id="fAllText"></span></label>
+    <div class="ends"><button type="button" class="text" id="restore">Restore original</button><span></span><button type="button" class="text" data-close>Cancel</button><button class="solid" id="save">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="nameBox">
+  <form method="dialog" id="nameForm">
+    <h2>New playlist</h2>
+    <label>Name<input id="fName" autocomplete="off" required></label>
+    <div class="ends"><span></span><button type="button" class="text" data-close>Cancel</button><button class="solid">Create</button></div>
+  </form>
+</dialog>
+
+<dialog id="sureBox">
+  <form method="dialog">
+    <h2 id="sureTitle"></h2>
+    <p id="sureText"></p>
+    <div class="ends"><span></span><button value="no" class="text">Cancel</button><button value="yes" class="solid" id="sureYes"></button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="alert"></div>
+<div id="drop"><b>Drop to add</b></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
